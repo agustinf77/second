@@ -138,8 +138,9 @@ export default function Home() {
 
         if (data && data.length > 0) {
           setMemories(data);
-        } else {
-          // Database is empty, seed it with initial mockup data
+        } else if (process.env.NODE_ENV === 'development') {
+          // Solo en desarrollo: sembrar la base vacía con datos demo.
+          // En producción NO se siembra, así el "segundo cerebro" real arranca vacío.
           setStatus('SEEDING_DATABASE...');
           const seeded: MemoryItem[] = [];
           for (const item of INITIAL_MEMORIES) {
@@ -153,6 +154,9 @@ export default function Home() {
           }
           setMemories(seeded);
           setStatus('SEEDING_COMPLETE');
+        } else {
+          // Producción: base vacía, sin datos demo.
+          setMemories([]);
         }
       } catch (error) {
         console.error('Failed to load memories from SQLite API:', error);

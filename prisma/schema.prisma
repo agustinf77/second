@@ -1,6 +1,9 @@
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  // Conexión pooled (Supabase pooler, puerto 6543) para la app en serverless.
+  url       = env("DATABASE_URL")
+  // Conexión directa (puerto 5432) que Prisma usa para migraciones / db push.
+  directUrl = env("DIRECT_URL")
 }
 
 generator client {

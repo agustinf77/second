@@ -55,9 +55,10 @@ All API responses are produced by `serializeMemory()` in `src/lib/serialize.ts` 
 - `PATCH /api/memories/[id]/review` — spaced-repetition confirm: doubles interval, resets strength, schedules next review
 - `POST /api/telegram` — Telegram webhook: classifies free text with Gemini (`src/lib/gemini.ts`), saves with `source: TELEGRAM`; numeric replies ("1 3") confirm review-digest items by index; `/review` returns the digest on demand
 - `GET /api/cron/review-digest` — daily 9am digest via Vercel Cron (`vercel.json`), guarded by `CRON_SECRET`, sends to `TELEGRAM_CHAT_ID`
-- `/api/auth/[...nextauth]` — NextAuth (Google, single user whitelisted via `AUTHORIZED_EMAIL`)
+- `POST /api/access/login` — passphrase gate: validates `ACCESS_PASSPHRASE` and sets a signed httpOnly session cookie (`nc_access`). `POST /api/access/logout` clears it.
+- `/api/auth/[...nextauth]` — NextAuth (Google, single user whitelisted via `AUTHORIZED_EMAIL`). **Currently dormant** — the active access control is the passphrase gate below; these files are kept for an optional future switch to OAuth.
 
-`src/middleware.ts` protects everything except `/api/telegram`, `/api/auth`, `/api/cron` — but is a **no-op while `NEXTAUTH_SECRET` is unset**, so local dev needs no credentials.
+**Access control.** `src/middleware.ts` is a single-user passphrase gate (`src/lib/access.ts`): it protects everything except `/login`, `/api/access`, `/api/telegram`, `/api/cron`, and is a **no-op while `ACCESS_PASSPHRASE` is unset**, so local dev needs no credentials. When set, unauthenticated page requests redirect to `/login` and unauthenticated `/api/*` requests get a 401. The session cookie is an HMAC-SHA256 token (key = the passphrase, expiry embedded), verified with Web Crypto so it runs in the Edge middleware; the raw passphrase is never stored in the cookie.
 
 ### Frontend Components
 
@@ -94,7 +95,7 @@ All CSS variables (colors, fonts) are defined in `src/app/globals.css` under `:r
 
 ### Database seeding
 
-If the database returns 0 records on first load, `page.tsx` auto-seeds it with the mock data in `INITIAL_MEMORIES`. This runs once client-side and does not require a separate seed script.
+If the database returns 0 records on first load, `page.tsx` auto-seeds it with the mock data in `INITIAL_MEMORIES`. This runs once client-side and does not require a separate seed script. **The seed only runs in development** (`process.env.NODE_ENV === 'development'`); in production an empty database stays empty, so the real second brain doesn't start with demo data.
 
 ## Pending external setup (blocked on credentials, see SYSTEM_DESIGN.md §5-6, §9-10)
 
