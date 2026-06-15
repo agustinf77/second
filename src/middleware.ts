@@ -1,24 +1,25 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { getToken } from 'next-auth/jwt';
+import { isAccessConfigured, verifySessionToken, ACCESS_COOKIE } from '@/lib/access';
 
-// Rutas con autenticación propia (secret de webhook / CRON_SECRET) o de NextAuth.
-const PUBLIC_PATHS = ['/api/telegram', '/api/auth', '/api/cron'];
+// Rutas públicas: el flujo de acceso (login/logout + página) y las que tienen
+// su propia autenticación (secret de webhook de Telegram / CRON_SECRET).
+const PUBLIC_PATHS = ['/login', '/api/access', '/api/telegram', '/api/cron'];
 
 export async function middleware(request: NextRequest) {
-  // Auth deshabilitada hasta que se configuren las variables de entorno,
-  // así el entorno de desarrollo local sigue funcionando sin credenciales.
-  if (!process.env.NEXTAUTH_SECRET) {
+  // Gate deshabilitado hasta configurar ACCESS_PASSPHRASE, así el entorno de
+  // desarrollo local sigue funcionando sin credenciales.
+  if (!isAccessConfigured()) {
     return NextResponse.next();
   }
 
   const { pathname } = request.nextUrl;
-  if (PUBLIC_PATHS.some((path) => pathname.startsWith(path))) {
+  if (PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(path + '/'))) {
     return NextResponse.next();
   }
 
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
-  if (token) {
+  const token = request.cookies.get(ACCESS_COOKIE)?.value;
+  if (await verifySessionToken(token)) {
     return NextResponse.next();
   }
 
@@ -26,9 +27,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const signInUrl = new URL('/api/auth/signin', request.url);
-  signInUrl.searchParams.set('callbackUrl', request.url);
-  return NextResponse.redirect(signInUrl);
+  const loginUrl = new URL('/login', request.url);
+  loginUrl.searchParams.set('from', pathname + request.nextUrl.search);
+  return NextResponse.redirect(loginUrl);
 }
 
 export const config = {
