@@ -27,8 +27,9 @@ export default function MatrixRain() {
     const fontSize = 14;
     let columns = Math.floor(canvas.width / fontSize);
 
-    // Initial drops y-positions
+    // Initial drops y-positions + último glifo dibujado por columna (para la cola verde)
     let rainDrops: number[] = Array(columns).fill(1);
+    const lastChars: string[] = Array(columns).fill('');
 
     // Handle columns count on resize
     const handleResizeColumns = () => {
@@ -37,6 +38,7 @@ export default function MatrixRain() {
         const diff = newColumns - columns;
         for (let i = 0; i < diff; i++) {
           rainDrops.push(Math.floor(Math.random() * -100)); // Start offscreen
+          lastChars.push('');
         }
       }
       columns = newColumns;
@@ -44,41 +46,47 @@ export default function MatrixRain() {
     window.addEventListener('resize', handleResizeColumns);
 
     const draw = () => {
-      // Semi-transparent black background to create trail effect
+      // Capa negra semitransparente: crea el efecto de estela que se desvanece.
+      ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(5, 5, 5, 0.08)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       ctx.font = `${fontSize}px monospace`;
 
       for (let i = 0; i < rainDrops.length; i++) {
-        // Pick random character
-        const text = alphabet[Math.floor(Math.random() * alphabet.length)];
-
-        // Head of drop is brighter/greener-white, tail is darker green
-        const isHead = Math.random() > 0.98;
-        ctx.fillStyle = isHead ? '#ffffff' : '#00ff41';
-        
-        // Random opacity for extra texture
-        if (!isHead && Math.random() > 0.5) {
-          ctx.fillStyle = 'rgba(0, 143, 37, 0.8)'; // Dimmer green
-        }
-
         const x = i * fontSize;
         const y = rainDrops[i] * fontSize;
 
-        ctx.fillText(text, x, y);
-
-        // Reset drop to top if it goes off screen with a random delay
-        if (y > canvas.height && Math.random() > 0.975) {
-          rainDrops[i] = 0;
+        // Repinta el glifo líder anterior (una fila más arriba) en verde plano,
+        // así solo el carácter que está bajando ahora queda brillante. Eso forma
+        // la cola verde que luego la capa de fade va atenuando.
+        if (lastChars[i]) {
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#00ff41';
+          ctx.fillText(lastChars[i], x, y - fontSize);
         }
 
-        // Increment drop y-position
+        // El glifo que desciende: blanco brillante con un glow verde fuerte.
+        const text = alphabet[Math.floor(Math.random() * alphabet.length)];
+        ctx.shadowColor = '#00ff41';
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(text, x, y);
+        lastChars[i] = text;
+
+        // Reinicia la gota al tope una vez que sale de pantalla, con delay aleatorio.
+        if (y > canvas.height && Math.random() > 0.975) {
+          rainDrops[i] = 0;
+          lastChars[i] = '';
+        }
+
         rainDrops[i]++;
       }
+
+      ctx.shadowBlur = 0;
     };
 
-    const interval = setInterval(draw, 33); // ~30 FPS is perfect for retro terminal speed
+    const interval = setInterval(draw, 120); // Caída lenta y contemplativa (antes 33ms)
 
     return () => {
       window.removeEventListener('resize', resizeCanvas);
@@ -98,7 +106,7 @@ export default function MatrixRain() {
         height: '100vh',
         zIndex: -1,
         pointerEvents: 'none',
-        opacity: 0.06, // High readability, low distraction
+        opacity: 0.12, // Algo más marcado, manteniendo legibilidad del contenido
       }}
     />
   );
