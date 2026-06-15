@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { serializeMemory } from '@/lib/serialize';
 
 // PATCH /api/memories/[id] - Update a memory (status, level/category, content, etc.)
 export async function PATCH(
@@ -9,7 +10,7 @@ export async function PATCH(
   try {
     const id = params.id;
     const body = await request.json();
-    const { status, category, content, target_date, metadata } = body;
+    const { status, category, content, target_date, metadata, tags, notes, importance, linkedIds } = body;
 
     // Check if memory exists
     const existing = await prisma.memoryNode.findUnique({
@@ -27,23 +28,24 @@ export async function PATCH(
     if (content !== undefined) updateData.content = content;
     if (target_date !== undefined) updateData.targetDate = target_date ? new Date(target_date) : null;
     if (metadata !== undefined) updateData.metadata = metadata ? JSON.stringify(metadata) : null;
+    if (tags !== undefined) updateData.tags = Array.isArray(tags) ? tags.join(',') : (tags || '');
+    if (notes !== undefined) updateData.notes = notes || null;
+    if (importance) updateData.importance = importance;
+    if (linkedIds !== undefined) updateData.linkedIds = linkedIds ? JSON.stringify(linkedIds) : '[]';
+
+    // Ciclo de vida: una RAM completada se consolida como registro histórico
+    // (level LONG + status ARCHIVED) y desaparece del dashboard principal.
+    if (status === 'COMPLETED' && existing.level === 'SHORT' && !category) {
+      updateData.level = 'LONG';
+      updateData.status = 'ARCHIVED';
+    }
 
     const updated = await prisma.memoryNode.update({
       where: { id },
       data: updateData,
     });
 
-    const mapped = {
-      id: updated.id,
-      content: updated.content,
-      category: updated.level,
-      created_at: updated.createdAt.toISOString(),
-      target_date: updated.targetDate ? updated.targetDate.toISOString() : undefined,
-      status: updated.status,
-      metadata: updated.metadata ? JSON.parse(updated.metadata) : undefined
-    };
-
-    return NextResponse.json(mapped);
+    return NextResponse.json(serializeMemory(updated));
   } catch (error: any) {
     console.error('Error updating memory:', error);
     return NextResponse.json(

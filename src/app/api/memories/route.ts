@@ -1,33 +1,62 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { serializeMemory } from '@/lib/serialize';
 
-// GET /api/memories - Fetch all memories
-export async function GET() {
+export const dynamic = 'force-dynamic';
+
+const MS_PER_DAY = 86400000;
+
+// Lazy check del ciclo de vida: toda CACHE cuya target_date ya pasó se
+// consolida como registro histórico (level LONG + status ARCHIVED).
+async function archiveExpiredCache() {
+  await prisma.memoryNode.updateMany({
+    where: {
+      level: 'MEDIUM',
+      status: 'ACTIVE',
+      targetDate: { lt: new Date() },
+    },
+    data: { level: 'LONG', status: 'ARCHIVED' },
+  });
+}
+
+// GET /api/memories?q=texto&include=archived&source=TELEGRAM&level=SHORT&status=ACTIVE
+// Por defecto devuelve solo memorias no archivadas. El header X-Archived-Count
+// siempre informa cuántos registros históricos existen.
+export async function GET(request: Request) {
   try {
-    const memories = await prisma.memoryNode.findMany({
-      orderBy: {
-        createdAt: 'desc',
-      },
+    await archiveExpiredCache();
+
+    const { searchParams } = new URL(request.url);
+    const q = searchParams.get('q')?.trim();
+    const includeArchived = searchParams.get('include') === 'archived';
+    const source = searchParams.get('source');
+    const level = searchParams.get('level');
+    const status = searchParams.get('status');
+
+    const where: any = {};
+    // Un status explícito gana; si no se pide ninguno, por defecto se ocultan
+    // los archivados (salvo include=archived). Antes ambas ramas asignaban a
+    // where.status y la segunda pisaba a la primera.
+    if (status) where.status = status;
+    else if (!includeArchived) where.status = { not: 'ARCHIVED' };
+    if (source) where.source = source;
+    if (level) where.level = level;
+    if (q) {
+      where.OR = [
+        { content: { contains: q } },
+        { notes: { contains: q } },
+        { tags: { contains: q } },
+      ];
+    }
+
+    const [memories, archivedCount] = await Promise.all([
+      prisma.memoryNode.findMany({ where, orderBy: { createdAt: 'desc' } }),
+      prisma.memoryNode.count({ where: { status: 'ARCHIVED' } }),
+    ]);
+
+    return NextResponse.json(memories.map(serializeMemory), {
+      headers: { 'X-Archived-Count': String(archivedCount) },
     });
-
-    const mapped = memories.map(m => ({
-      id: m.id,
-      content: m.content,
-      category: m.level, // Map level to category
-      created_at: m.createdAt.toISOString(),
-      target_date: m.targetDate ? m.targetDate.toISOString() : undefined,
-      status: m.status,
-      metadata: m.metadata ? JSON.parse(m.metadata) : undefined,
-      
-      // New fields mapping
-      importance: m.importance,
-      tags: m.tags ? m.tags.split(',').filter(Boolean) : [], // Array of tags
-      source: m.source,
-      notes: m.notes || undefined,
-      linkedIds: m.linkedIds ? JSON.parse(m.linkedIds) : [] // Array of linked IDs
-    }));
-
-    return NextResponse.json(mapped);
   } catch (error: any) {
     console.error('Error fetching memories:', error);
     return NextResponse.json(
@@ -65,25 +94,12 @@ export async function POST(request: Request) {
         source: source || 'WEB',
         notes: notes || null,
         linkedIds: linkedIds ? JSON.stringify(linkedIds) : '[]',
+        // Spaced repetition: primera revisión mañana
+        nextReview: new Date(Date.now() + MS_PER_DAY),
       },
     });
 
-    const mapped = {
-      id: memory.id,
-      content: memory.content,
-      category: memory.level,
-      created_at: memory.createdAt.toISOString(),
-      target_date: memory.targetDate ? memory.targetDate.toISOString() : undefined,
-      status: memory.status,
-      metadata: memory.metadata ? JSON.parse(memory.metadata) : undefined,
-      importance: memory.importance,
-      tags: memory.tags ? memory.tags.split(',').filter(Boolean) : [],
-      source: memory.source,
-      notes: memory.notes || undefined,
-      linkedIds: memory.linkedIds ? JSON.parse(memory.linkedIds) : []
-    };
-
-    return NextResponse.json(mapped, { status: 201 });
+    return NextResponse.json(serializeMemory(memory), { status: 201 });
   } catch (error: any) {
     console.error('Error creating memory:', error);
     return NextResponse.json(
