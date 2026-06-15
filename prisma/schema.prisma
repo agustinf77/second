@@ -23,4 +23,10 @@ model MemoryNode {
   source      String    @default("WEB")    // "WEB" | "TELEGRAM"
   notes       String?                      // Optional long description/notes
   linkedIds   String    @default("[]")     // JSON stringified array of linked MemoryNode IDs
+
+  // Spaced repetition (curva del olvido de Ebbinghaus)
+  strength       Float     @default(100)  // 0-100, decae con el tiempo
+  nextReview     DateTime?                // cuándo mostrarla de nuevo
+  reviewInterval Int       @default(1)    // días hasta próxima revisión
+  reviewCount    Int       @default(0)    // veces que fue reforzada
 }
