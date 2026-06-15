@@ -48,7 +48,10 @@ export default function TerminalConsole({ onCommand }: TerminalConsoleProps) {
         { text: '  /ram [content]            - Add temporary memory node to RAM (expires 24-72h)', type: 'system' },
         { text: '  /cache [days] [content]   - Schedule mid-term event in Cache timeline', type: 'system' },
         { text: '  /hdd [content]            - Save permanent life directive/OKR to Hard Drive', type: 'system' },
+        { text: '  /promote "text" hdd       - Consolidate matching memory into the Vault', type: 'system' },
+        { text: '  /promote "text" cache [d] - Reschedule matching memory into Cache (d days)', type: 'system' },
         { text: '  /clear                    - Clear terminal output buffer', type: 'system' },
+        { text: 'Tip: add inline tags with #tag, e.g. /ram llamar al cliente #trabajo #urgente', type: 'system' },
       ]);
       setInput('');
       return;

@@ -222,6 +222,11 @@ npm install @google/generative-ai
 
 ### Archivos a crear
 
+> ⚠️ **Los bloques de código de esta sección son el boceto de diseño original, no la implementación final.** El código ya está implementado en el repo y evolucionó respecto de estos ejemplos. Para la versión real, ver los archivos fuente; las diferencias principales:
+> - `src/lib/gemini.ts` inicializa el cliente de Gemini de forma **perezosa** (no en el import de nivel módulo), para que el build no requiera `GEMINI_API_KEY`.
+> - `src/lib/telegram.ts` → `sendMessage()` ahora **chequea el status HTTP** y atrapa errores de red (estos snippets lo ignoran). `validateWebhookSecret()` exige que `TELEGRAM_WEBHOOK_SECRET` esté seteado.
+> - `src/app/api/telegram/route.ts` agrega `export const dynamic = 'force-dynamic'`, el comando `/review` (devuelve el digest del día), `handleReviewReply()` y la rama de **respuestas numéricas** ("1 3") que confirman repasos por índice — nada de eso aparece en el ejemplo de abajo.
+
 **`src/lib/gemini.ts`** — clasificación con IA
 
 ```typescript
@@ -464,50 +469,52 @@ En dev se puede seguir usando SQLite sin cambiar nada — Prisma maneja ambos.
 ## 10. Checklist general de implementación
 
 ### Ciclo de vida de memorias
-- [ ] Al completar RAM → mutar a `level: LONG, status: ARCHIVED`
-- [ ] Al vencer CACHE → mutar a `level: LONG, status: ARCHIVED` (cron o lazy check)
-- [ ] Tinte visual de "envejecimiento" en RAM con +72hs sin completar
-- [ ] Botón `[ MEMORIA HISTÓRICA ]` al pie del VAULT para expandir archivados
+- [x] Al completar RAM → mutar a `level: LONG, status: ARCHIVED`
+- [x] Al vencer CACHE → mutar a `level: LONG, status: ARCHIVED` (lazy check en `GET /api/memories`)
+- [x] Tinte visual de "envejecimiento" en RAM con +72hs sin completar
+- [x] Botón `[ MEMORIA HISTÓRICA ]` al pie del VAULT para expandir archivados
 
 ### Spaced repetition
-- [ ] Agregar campos `strength`, `nextReview`, `reviewInterval`, `reviewCount` al schema
-- [ ] Lógica de decay según categoría
-- [ ] Endpoint `PATCH /api/memories/:id/review` para confirmar revisión
-- [ ] Vista "Revisión pendiente" en el dashboard
-- [ ] Mensaje diario proactivo del bot de Telegram
+- [x] Agregar campos `strength`, `nextReview`, `reviewInterval`, `reviewCount` al schema
+- [x] Lógica de decay según categoría (`src/lib/serialize.ts`)
+- [x] Endpoint `PATCH /api/memories/:id/review` para confirmar revisión
+- [x] Vista "Revisión pendiente" en el dashboard
+- [x] Mensaje diario proactivo del bot de Telegram (`/api/cron/review-digest` + `vercel.json`; falta deploy + `TELEGRAM_CHAT_ID`)
 
 ### Búsqueda
-- [ ] Input de búsqueda en el header
-- [ ] Filtro en tiempo real sobre memorias cargadas
-- [ ] Endpoint `GET /api/memories?q=&include=archived`
-- [ ] Resultados agrupados con highlight del término
+- [x] Input de búsqueda en el header
+- [x] Filtro en tiempo real sobre memorias cargadas
+- [x] Endpoint `GET /api/memories?q=&include=archived` (+ `source`, `level`, `status`)
+- [x] Resultados agrupados con highlight del término
 
 ### Telegram + Gemini
-- [ ] Obtener `TELEGRAM_BOT_TOKEN` desde @BotFather
-- [ ] Obtener `GEMINI_API_KEY` desde aistudio.google.com
-- [ ] Generar `TELEGRAM_WEBHOOK_SECRET` con openssl
-- [ ] `npm install @google/generative-ai`
-- [ ] Crear `src/lib/gemini.ts`
-- [ ] Crear `src/lib/telegram.ts`
-- [ ] Crear `src/app/api/telegram/route.ts`
-- [ ] Levantar ngrok y registrar el webhook
-- [ ] Testear enviando mensajes al bot
+- [ ] Obtener `TELEGRAM_BOT_TOKEN` desde @BotFather *(externo)*
+- [ ] Obtener `GEMINI_API_KEY` desde aistudio.google.com *(externo)*
+- [ ] Generar `TELEGRAM_WEBHOOK_SECRET` con openssl *(externo)*
+- [x] `npm install @google/generative-ai`
+- [x] Crear `src/lib/gemini.ts`
+- [x] Crear `src/lib/telegram.ts`
+- [x] Crear `src/app/api/telegram/route.ts` (incluye respuesta "1 3" al digest y comando `/review`)
+- [ ] Levantar ngrok y registrar el webhook *(externo)*
+- [ ] Testear enviando mensajes al bot *(externo)*
 
 ### Auth
-- [ ] NextAuth con Google
-- [ ] Middleware que protege todas las rutas
-- [ ] Whitelist de email autorizado
+- [x] NextAuth con Google (`src/lib/auth.ts` — inactivo hasta setear `NEXTAUTH_SECRET`)
+- [x] Middleware que protege todas las rutas (`src/middleware.ts`, excluye `/api/telegram`, `/api/auth`, `/api/cron`)
+- [x] Whitelist de email autorizado (`AUTHORIZED_EMAIL`)
 
 ### Tags UI
-- [ ] Input de tags al crear memoria
-- [ ] Filtro por tag en dashboard
+- [x] Input de tags al crear memoria (chips removibles, también al editar en VAULT)
+- [x] Filtro por tag en dashboard (click en un chip)
 
 ### Mobile
-- [ ] Layout responsive con tabs en mobile
+- [x] Layout responsive con tabs en mobile (<768px tabs RAM|CACHE|VAULT; tablet 2 columnas con VAULT abajo)
 
 ### Producción
-- [ ] Migrar schema a PostgreSQL
-- [ ] Configurar Neon o Supabase
-- [ ] Deploy en Vercel o Railway
-- [ ] Registrar webhook de Telegram con URL de producción
-- [ ] Configurar Vercel Cron Jobs para el digest diario
+- [ ] Migrar schema a PostgreSQL *(externo)*
+- [ ] Configurar Neon o Supabase *(externo)*
+- [ ] Deploy en Vercel o Railway *(externo)*
+- [ ] Registrar webhook de Telegram con URL de producción *(externo)*
+- [x] Configurar Vercel Cron Jobs para el digest diario (`vercel.json`, falta solo el deploy)
+
+> Las variables de entorno necesarias quedaron documentadas en `.env.example`.

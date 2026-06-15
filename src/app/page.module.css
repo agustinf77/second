@@ -70,6 +70,80 @@
   text-shadow: 0 0 5px rgba(255, 255, 255, 0.3);
 }
 
+/* Búsqueda global en el header */
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--border-color);
+  background: rgba(0, 0, 0, 0.35);
+  padding: 0.3rem 0.6rem;
+  font-family: var(--font-mono);
+  flex: 1;
+  max-width: 380px;
+  margin: 0 1rem;
+  transition: all 0.2s ease;
+}
+
+.searchBox:focus-within {
+  border-color: var(--border-color-active);
+  box-shadow: 0 0 10px var(--matrix-green-glow);
+}
+
+.searchIcon {
+  color: var(--matrix-green);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.searchInput {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--matrix-green);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  width: 100%;
+}
+
+.searchInput::placeholder {
+  color: var(--text-muted);
+}
+
+.searchClear {
+  background: none;
+  border: none;
+  color: var(--neon-red);
+  cursor: pointer;
+  font-size: 0.8rem;
+  padding: 0;
+}
+
+/* Barra de filtro por tag activo */
+.tagFilterBar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.tagFilterChip {
+  border: 1px solid var(--matrix-green);
+  color: var(--matrix-green);
+  padding: 0.15rem 0.5rem;
+  text-shadow: 0 0 5px var(--matrix-green-glow);
+}
+
+.tagFilterClear {
+  background: none;
+  border: none;
+  color: var(--neon-red);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
 /* Diagnostics Banner */
 .diagnostics {
   padding: 1.5rem;
@@ -85,8 +159,8 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(rgba(10, 15, 10, 0.6) 50%, rgba(0, 0, 0, 0.8) 50%), linear-gradient(90deg, rgba(0, 255, 0, 0.03), rgba(0, 0, 0, 0), rgba(0, 255, 0, 0.03));
-  background-size: 100% 4px, 6px 100%;
+  background: linear-gradient(90deg, rgba(0, 255, 0, 0.03), rgba(0, 0, 0, 0), rgba(0, 255, 0, 0.03));
+  background-size: 6px 100%;
   pointer-events: none;
 }
 
@@ -134,12 +208,23 @@
   font-family: var(--font-mono);
 }
 
-/* Dashboard Grid */
+/* Dashboard Grid — desktop: 3 columnas */
 .dashboardGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1.5rem;
   flex-grow: 1;
+}
+
+.colWrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Tabs de navegación mobile: ocultas en desktop */
+.mobileTabs {
+  display: none;
 }
 
 .column {
@@ -203,14 +288,74 @@
   }
 }
 
+/* Tablet: dos columnas, VAULT abajo a lo ancho */
+@media (max-width: 1024px) and (min-width: 769px) {
+  .dashboardGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vaultWrap {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Mobile: un panel a la vez, navegación por tabs en el footer */
 @media (max-width: 768px) {
   .header {
     flex-direction: column;
     gap: 0.75rem;
     align-items: flex-start;
   }
-  
+
   .clock {
     align-self: flex-end;
+  }
+
+  .searchBox {
+    margin: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  .dashboardGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .colHiddenMobile {
+    display: none;
+  }
+
+  .mobileTabs {
+    display: flex;
+    position: sticky;
+    bottom: 0.5rem;
+    z-index: 100;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    background: rgba(5, 5, 5, 0.95);
+    border: 1px solid var(--border-color);
+    backdrop-filter: blur(4px);
+  }
+
+  .tabButton {
+    flex: 1;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: bold;
+    letter-spacing: 0.08em;
+    padding: 0.6rem 0;
+    cursor: pointer;
+    text-transform: uppercase;
+    opacity: 0.5;
+    transition: all 0.2s ease;
+  }
+
+  .tabActive {
+    opacity: 1;
+    border-color: currentColor;
+    box-shadow: 0 0 10px currentColor;
+    background: rgba(255, 255, 255, 0.03);
   }
 }
