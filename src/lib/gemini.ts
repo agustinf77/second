@@ -30,6 +30,11 @@ export interface ClassificationResult {
   importance: 'LOW' | 'MEDIUM' | 'HIGH';
 }
 
+// Modelo configurable por env var (GEMINI_MODEL), con un default actual.
+// Los nombres de modelo de Gemini se deprecan con el tiempo; si el default
+// deja de existir, basta con setear GEMINI_MODEL en Vercel sin tocar código.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
 // Lazy init para que el build no requiera la API key configurada.
 let genAI: GoogleGenerativeAI | null = null;
 
@@ -44,7 +49,7 @@ function getClient(): GoogleGenerativeAI {
 }
 
 export async function classifyMemory(text: string): Promise<ClassificationResult> {
-  const model = getClient().getGenerativeModel({ model: 'gemini-1.5-flash' });
+  const model = getClient().getGenerativeModel({ model: GEMINI_MODEL });
   const today = new Date().toISOString().split('T')[0];
   const prompt = CLASSIFICATION_PROMPT.replace('{TODAY}', today) + text;
   const result = await model.generateContent(prompt);
